@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aviator Official | Spribe</title>
+    <style>
+        :root { --spribe-red: #e11d48; --spribe-green: #28a745; --spribe-gold: #fbbf24; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #000; color: #fff; font-family: 'Roboto', sans-serif; overflow: hidden; height: 100vh; width: 100vw; }
+
+        /* Full Screen Manufacturer Background */
+        #game-canvas { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: radial-gradient(circle at center, #1a1a1a 0%, #000 100%);
+            display: flex; justify-content: center; align-items: center; z-index: 1;
+        }
+
+        /* Grid Lines from Video */
+        .grid { position: absolute; width: 200%; height: 200%; background-image: linear-gradient(#222 1px, transparent 1px), linear-gradient(90deg, #222 1px, transparent 1px); background-size: 50px 50px; z-index: 0; opacity: 0.3; }
+
+        /* Top Bar Overlay */
+        .top-nav { position: absolute; top: 0; width: 100%; z-index: 10; }
+        .fun-banner { background: #d97706; text-align: center; font-size: 11px; padding: 3px; font-weight: 900; }
+        .main-header { display: flex; justify-content: space-between; padding: 10px 15px; background: rgba(0,0,0,0.8); align-items: center; border-bottom: 1px solid #333; }
+        .logo { color: var(--spribe-red); font-weight: 900; font-size: 1.3rem; font-style: italic; }
+        .bal { color: #2ecc71; font-weight: bold; font-size: 1rem; }
+
+        /* History Line */
+        .history-line { background: rgba(0,0,0,0.6); padding: 5px; display: flex; gap: 6px; overflow-x: hidden; }
+        .h-item { background: #1b1b1b; color: #9333ea; padding: 2px 10px; border-radius: 20px; font-size: 10px; font-weight: bold; border: 1px solid #333; }
+
+        /* Central Multiplier */
+        #multiplier { font-size: 6.5rem; font-weight: 900; z-index: 5; transition: color 0.2s; }
+        #flew-away { position: absolute; top: 28%; font-size: 1.6rem; font-weight: 900; color: #fff; display: none; z-index: 6; text-transform: uppercase; }
+
+        /* The Jet & Path */
+        #plane { position: absolute; bottom: 15%; left: 5%; width: 120px; display: none; z-index: 4; filter: drop-shadow(0 0 15px #e11d48); }
+        #trail { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to top right, rgba(225, 29, 72, 0.6), transparent); clip-path: polygon(0 100%, 0 100%, 0 100%); z-index: 3; }
+
+        /* Notification Pill */
+        #win-toast { 
+            position: absolute; top: 18%; left: 50%; transform: translateX(-50%);
+            background: rgba(40, 167, 69, 0.95); color: white; padding: 10px 30px;
+            border-radius: 40px; font-weight: bold; display: none; z-index: 100;
+            border: 1px solid rgba(255,255,255,0.3); font-size: 1.1rem;
+        }
+
+        /* Betting Controls Footer */
+        .footer-controls { position: absolute; bottom: 10px; width: 100%; padding: 0 10px; z-index: 10; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 500px; left: 50%; transform: translateX(-50%); }
+        .bet-box { background: rgba(30, 30, 30, 0.9); padding: 10px; border-radius: 15px; border: 1px solid #444; }
+        .input-row { display: flex; align-items: center; background: #000; border-radius: 20px; border: 1px solid #555; margin-bottom: 8px; padding: 2px 10px; }
+        .input-row button { background: none; border: none; color: #fff; font-size: 1.2rem; cursor: pointer; width: 20px; }
+        .input-row input { background: none; border: none; color: #fff; width: 100%; text-align: center; font-weight: bold; outline: none; }
+        
+        .bet-btn { background: var(--spribe-green); color: #fff; border: none; width: 100%; height: 50px; border-radius: 12px; font-size: 1.2rem; font-weight: 900; cursor: pointer; box-shadow: 0 4px #14532d; }
+        .bet-btn span { font-size: 0.8rem; display: block; font-weight: normal; }
+        .bet-btn.cashing-out { background: var(--spribe-gold); color: #000; box-shadow: 0 4px #92400e; }
+    </style>
+</head>
+<body>
+
+    <div class="top-nav">
+        <div class="fun-banner">FUN MODE</div>
+        <div class="main-header">
+            <div class="logo">Aviator</div>
+            <div class="bal">5,000.00 KES</div>
+        </div>
+        <div id="hist" class="history-line"></div>
+    </div>
+
+    <div id="game-canvas">
+        <div class="grid"></div>
+        <div id="win-toast">YOU WON <span id="val">0</span> KES!</div>
+        <div id="flew-away">FLEW AWAY!</div>
+        <h1 id="multiplier">1.00x</h1>
+        <div id="trail"></div>
+        <svg id="plane" viewBox="0 0 100 50">
+            <path d="M5,35 L25,32 L50,15 L80,15 L98,12 L85,25 L50,45 L15,48 Z" fill="#e11d48" stroke="white" stroke-width="0.5"/>
+            <circle cx="95" cy="12" r="5" fill="none" stroke="white"><animate attributeName="r" values="5;7;5" dur="0.1s" repeatCount="indefinite" /></circle>
+        </svg>
+    </div>
+
+    <div class="footer-controls">
+        <div class="bet-box">
+            <div class="input-row"><button onclick="adj(0,-10)">-</button><input id="amt0" value="10.00" readonly><button onclick="adj(0,10)">+</button></div>
+            <button class="bet-btn" id="btn0" onclick="hit(0)">BET<span>10.00 KES</span></button>
+        </div>
+        <div class="bet-box">
+            <div class="input-row"><button onclick="adj(1,-10)">-</button><input id="amt1" value="10.00" readonly><button onclick="adj(1,10)">+</button></div>
+            <button class="bet-btn" id="btn1" onclick="hit(1)">BET<span>10.00 KES</span></button>
+        </div>
+    </div>
+
+    <audio id="sfx" loop><source src="Aviator - Music_1770282218192.mp3" type="audio/mpeg"></audio>
+
+<script>
+    let m = 1.00, active = false, done = false, loop, curIdx = -1;
+    const disp = document.getElementById('multiplier'), jet = document.getElementById('plane');
+    const path = document.getElementById('trail'), label = document.getElementById('flew-away');
+    const audio = document.getElementById('sfx'), toast = document.getElementById('win-toast');
+
+    function adj(i, v) {
+        let el = document.getElementById('amt' + i);
+        let n = parseFloat(el.value);
+        if (n + v >= 10) {
+            el.value = (n + v).toFixed(2);
+            document.getElementById('btn' + i).querySelector('span').innerText = el.value + " KES";
+        }
+    }
+
+    function hit(i) {
+        if (!active) start(i);
+        else if (i === curIdx && !done) cashOut();
+    }
+
+    function start(i) {
+        active = true; done = false; curIdx = i; m = 1.00;
+        label.style.display = 'none'; disp.style.color = '#fff'; jet.style.display = 'block';
+        toast.style.display = 'none';
+        let b = document.getElementById('btn' + i);
+        b.classList.add('cashing-out');
+        audio.play().catch(()=>{});
+
+        let crashPt = (Math.random() * 6 + 1.1).toFixed(2);
+        loop = setInterval(() => {
+            m += 0.041;
+            disp.innerText = m.toFixed(2) + 'x';
+            if (!done) {
+                let stake = parseFloat(document.getElementById('amt' + i).value);
+                b.innerHTML = `CASH OUT<br><span>${(stake * m).toFixed(2)} KES</span>`;
+            }
+            let x = (m - 1) * 90, y = Math.pow((m - 1), 1.1) * 70;
+            jet.style.transform = `translate(${x}px, -${y}px)`;
+            path.style.clipPath = `polygon(0 100%, ${x+55}px ${100-y}%, ${x+55}px 100%)`;
+            if (m >= crashPt) crash();
+        }, 80);
+    }
+
+    function cashOut() {
+        done = true;
+        let win = (parseFloat(document.getElementById('amt' + curIdx).value) * m).toFixed(2);
+        document.getElementById('val').innerText = win;
+        toast.style.display = 'block';
+        let b = document.getElementById('btn' + curIdx);
+        b.classList.remove('cashing-out');
+        b.innerHTML = `BET<br><span>${document.getElementById('amt' + curIdx).value} KES</span>`;
+    }
+
+    function crash() {
+        clearInterval(loop); active = false; audio.pause(); audio.currentTime = 0;
+        disp.style.color = '#e11d48'; label.style.display = 'block';
+        jet.style.transition = 'transform 1.2s ease-in';
+        jet.style.transform += ' translate(600px, -400px)';
+        addHist(m.toFixed(2));
+        setTimeout(reset, 3000);
+    }
+
+    function addHist(v) {
+        let d = document.createElement('div'); d.className = 'h-item';
+        if(v > 2) d.style.color = "#9333ea";
+        d.innerText = v + 'x'; document.getElementById('hist').prepend(d);
+    }
+
+    function reset() {
+        jet.style.display = 'none'; jet.style.transform = 'translate(0,0)';
+        jet.style.transition = 'none';
+        path.style.clipPath = 'polygon(0 100%, 0 100%, 0 100%)';
+        disp.innerText = '1.00x'; disp.style.color = '#fff'; label.style.display = 'none';
+        toast.style.display = 'none';
+        let b = document.getElementById('btn' + curIdx);
+        if(b) { b.classList.remove('cashing-out'); b.innerHTML = `BET<br><span>${document.getElementById('amt' + curIdx).value} KES</span>`; }
+    }
+</script>
+</body>
+</html>
